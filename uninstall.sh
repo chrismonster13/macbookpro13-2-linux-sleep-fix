@@ -5,6 +5,8 @@ set -euo pipefail
 
 rm -fv /usr/lib/systemd/system-sleep/brcmfmac \
        /usr/lib/systemd/system-sleep/thunderbolt-usb \
-       /etc/systemd/sleep.conf.d/50-macbookpro13-2-deep.conf
+       /etc/systemd/sleep.conf.d/50-macbookpro13-2-deep.conf \
+       /etc/udev/rules.d/90-macbookpro13-2-thunderbolt-usb3.rules
+udevadm control --reload
 # /etc/modules-load.d/acpi_call.conf is left in place: other tools may use acpi_call.
 echo "Removed. Sleep goes back to the kernel/systemd defaults on the next suspend."

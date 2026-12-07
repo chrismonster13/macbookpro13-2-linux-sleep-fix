@@ -1,0 +1,7 @@
+# MacBookPro13,2: keep the Thunderbolt 3 (Alpine Ridge) USB controllers awake.
+# When Linux lets them runtime-suspend they never notice a device being
+# plugged in, so every USB-C device falls back to USB 2 on the chipset
+# controller. Measured cost of keeping them awake: ~0.02 W (within noise).
+# Must run on "bind": xhci_hcd's probe re-enables runtime PM on this controller
+# (XHCI_DEFAULT_PM_RUNTIME_ALLOW quirk), undoing a setting made on "add".
+ACTION=="add|bind", SUBSYSTEM=="pci", ATTR{vendor}=="0x8086", ATTR{device}=="0x15d4", ATTR{power/control}="on"

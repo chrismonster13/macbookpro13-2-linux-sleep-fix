@@ -41,6 +41,11 @@ done
 install -Dm644 sleep.conf.d/50-macbookpro13-2-deep.conf "$CONF/50-macbookpro13-2-deep.conf"
 echo "installed $CONF/50-macbookpro13-2-deep.conf"
 
+install -Dm644 udev/90-macbookpro13-2-thunderbolt-usb3.rules /etc/udev/rules.d/90-macbookpro13-2-thunderbolt-usb3.rules
+udevadm control --reload
+udevadm trigger --action=bind --subsystem-match=pci --attr-match=vendor=0x8086 --attr-match=device=0x15d4
+echo "installed /etc/udev/rules.d/90-macbookpro13-2-thunderbolt-usb3.rules (USB 3 on the USB-C ports)"
+
 # Warn about anything that still forces s2idle.
 # (systemd only reads *.conf in the drop-in folder)
 if grep -qsE '^\s*MemorySleepMode\s*=\s*s2idle' /etc/systemd/sleep.conf /etc/systemd/sleep.conf.d/*.conf \
