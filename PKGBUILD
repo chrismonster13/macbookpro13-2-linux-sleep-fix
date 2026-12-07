@@ -1,6 +1,6 @@
 # Build and install from a clone of this repo:  makepkg -si
 pkgname=macbookpro13-2-sleep-fix
-pkgver=1.2.0
+pkgver=1.2.1
 pkgrel=1
 pkgdesc="MacBookPro13,2: reliable deep sleep, fast wake, Wi-Fi/Thunderbolt/USB 3 after wake, keyboard light off in sleep"
 arch=('any')

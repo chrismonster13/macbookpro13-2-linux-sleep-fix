@@ -13,6 +13,10 @@
 #   RP09 (00:1d.0): power 0x02060002/03, PERST# 0x02060005
 
 STATE=/run/thunderbolt-sleep-ports
+LOG=/run/thunderbolt-sleep-rescan.log
+# Held by a running rescan; the pre hook waits for it so a quick re-suspend
+# can't detach a controller halfway through its cold start.
+LOCK=/run/thunderbolt-sleep-rescan.lock
 
 # /proc/acpi/call is one shared write-then-read buffer: serialize callers.
 acpi() { ( flock 9; echo "$1" >/proc/acpi/call; tr -d '\0' </proc/acpi/call ) 9>/run/thunderbolt-acpi.lock; }
@@ -24,6 +28,7 @@ gpio_release() { acpi "\\_SB.SGDI $1" >/dev/null; }
 link_up() { lspci -vv -s "${1#0000:}" 2>/dev/null | grep -q 'DLActive+'; }
 
 if [[ $1 == "pre" ]]; then
+  exec 8>"$LOCK"; flock -w 60 8
   list=()
   for device in /sys/bus/pci/devices/*; do
     [[ $(cat "$device/vendor" 2>/dev/null) == "0x8086" ]] || continue
@@ -39,14 +44,23 @@ if [[ $1 == "pre" ]]; then
         [[ -e $device/remove ]] && echo 1 >"$device/remove" ;;
     esac
   done
-  # Keep the previous record if the tree was already detached
+  # Never forget a controller: one that failed to come back last wake is
+  # absent now, but must still be cold-started on the next one.
+  if [[ -s $STATE ]]; then
+    while read -r port path; do
+      [[ " ${list[*]} " == *" $port "* ]] || list+=("$port $path")
+    done <"$STATE"
+  fi
   if (( ${#list[@]} )); then printf '%s\n' "${list[@]}" >"$STATE"; fi
 elif [[ $1 == "post" ]]; then
   # Bring Thunderbolt back in the background so it can't hold up the wake.
   systemd-run --no-block --quiet "$0" rescan
 elif [[ $1 == "rescan" ]]; then
   [[ -s $STATE && -w /proc/acpi/call ]] || { echo 1 >/sys/bus/pci/rescan; exit 0; }
-  exec 2>/run/thunderbolt-sleep-rescan.log; set -x   # trace of the last run
+  exec 8>"$LOCK"; flock 8
+  # Trace of every run since boot (trimmed to the last ~1 MB)
+  [[ $(stat -c %s "$LOG" 2>/dev/null || echo 0) -gt 1000000 ]] && tail -c 500000 "$LOG" >"$LOG.tmp" && mv "$LOG.tmp" "$LOG"
+  exec 2>>"$LOG"; echo "=== rescan $(date '+%F %T') ===" >&2; set -x
   mapfile -t entries <"$STATE"
   start=$SECONDS
   # Each controller is brought up on its own, in parallel, with retries.
@@ -69,7 +83,7 @@ elif [[ $1 == "rescan" ]]; then
       gpio_release "${pins[0]}"; gpio_release "${pins[1]}"
       sleep 0.5
       gpio_release "${pins[2]}"
-      for _ in $(seq 15); do
+      for _ in $(seq 25); do
         echo "$path try$attempt: $(lspci -vv -s ${port#0000:} | grep -oE "DLActive.|PresDet.|Train." | tr "\n" " ") L23D=$(acpi "$path.L23D") LDIS=$(acpi "$path.LDIS") in=$(acpi "\\_SB.GGIV ${pins[0]}")$(acpi "\\_SB.GGIV ${pins[2]}")" >&2
         sleep 0.2
         link_up "$port" && return 0

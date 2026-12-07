@@ -2,6 +2,16 @@
 
 All notable changes to this project. Versions follow [semantic versioning](https://semver.org).
 
+## [1.2.1] - 2026-12-06
+
+### Fixed
+- **A Thunderbolt controller that failed to come back once stayed dead until reboot.** If a controller didn't return after a wake and the Mac went back to sleep (for example, lid closed while a dock was connected), the `thunderbolt-usb` hook rewrote its list with only the controllers still present. The missing controller was dropped, so later wakes never cold-started it again ("1 of 1 controllers back"). The list now keeps every controller it has seen since boot.
+- The pre-sleep step now waits for a cold start that is still running, so a quick re-suspend can't detach a controller halfway through its cold start.
+- The controller link now gets 5 s per cold-start attempt (was 3 s).
+
+### Changed
+- `/run/thunderbolt-sleep-rescan.log` keeps the trace of every wake since boot, each with a timestamped header, instead of only the last one.
+
 ## [1.2.0] - 2026-12-06
 
 ### Fixed
