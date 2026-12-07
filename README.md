@@ -12,6 +12,7 @@ Makes suspend/resume work properly on the **13-inch MacBook Pro (2016, four Thun
 | Black screen on wake | 5–35 s (up to 65 s with s2idle) | ~2 s |
 | Wi-Fi after wake | Dead until reboot (with deep sleep) | Reconnects by itself |
 | USB-C / Thunderbolt after wake | Works, but causes the long wait | Works, no wait |
+| Keyboard backlight while asleep | Stays lit | Off; restored on wake |
 | USB 3 on the USB-C ports | Never: everything falls back to USB 2 | 5 Gbps USB 3 |
 
 Tested on Arch Linux ([Omarchy](https://omarchy.org)), kernel 7.2, systemd 262.
@@ -34,6 +35,8 @@ Tested on Arch Linux ([Omarchy](https://omarchy.org)), kernel 7.2, systemd 262.
    It never power-cycles a controller that is still alive: doing that resets the PCI tree under the running kernel.
 
 4. **USB-C ports only ever run at USB 2.** Every USB-C port has two paths: USB 2 wires to the chipset's USB controller, and the USB 3 lanes to the Alpine Ridge chip's own USB controller (`8086:15d4`). Linux runtime-suspends that controller when nothing uses it, and on these Macs it then never notices a device being plugged in, so the device only ever shows up on the USB 2 path. The udev rule `udev/90-macbookpro13-2-thunderbolt-usb3.rules` keeps both controllers awake. Measured cost on battery: about 0.02 W, within measurement noise. It also applies after every wake, because the sleep hook re-adds the controllers.
+
+5. **The keyboard backlight stays on through sleep.** The SPI keyboard stays powered in S3 so it can wake the machine, and nothing turns its light off. The `kbd-backlight` sleep hook saves the brightness, switches the light off before sleep and restores it on wake.
 
 ## Install
 

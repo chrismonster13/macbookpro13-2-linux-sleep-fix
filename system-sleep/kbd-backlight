@@ -1,0 +1,19 @@
+#!/bin/bash
+
+# Switch the keyboard backlight off for sleep and restore it on wake.
+# The MacBookPro13,2 SPI keyboard (applespi) stays powered in S3 so it can
+# wake the machine, and nothing turns its backlight off, so it would stay
+# lit, and draw power, for the whole sleep.
+
+LED=/sys/class/leds/spi::kbd_backlight
+SAVED=/run/kbd-backlight-sleep
+
+[[ -w $LED/brightness ]] || exit 0
+
+if [[ $1 == "pre" ]]; then
+  cat "$LED/brightness" >"$SAVED"
+  echo 0 >"$LED/brightness"
+elif [[ $1 == "post" && -s $SAVED ]]; then
+  cat "$SAVED" >"$LED/brightness"
+  rm -f "$SAVED"
+fi
