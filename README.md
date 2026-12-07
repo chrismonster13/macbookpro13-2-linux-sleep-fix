@@ -35,7 +35,7 @@ Requirements: systemd, and the [`acpi_call`](https://github.com/nix-community/ac
 ```sh
 # Arch:          sudo pacman -S acpi_call-dkms
 # Debian/Ubuntu: sudo apt install acpi-call-dkms
-git clone https://github.com/<you>/macbookpro13-2-linux-sleep-fix
+git clone https://github.com/chrismonster13/macbookpro13-2-linux-sleep-fix
 cd macbookpro13-2-linux-sleep-fix
 sudo ./install.sh
 ```
@@ -54,7 +54,7 @@ Uninstall: `sudo ./uninstall.sh`.
 
 ## Credits
 
-Diagnosed and written by [Claude](https://claude.ai) (Anthropic), working hands-on with chrismonster16, who did all the testing on real hardware.
+Diagnosed and written by [Claude](https://claude.ai) (Anthropic), working hands-on with [@chrismonster13](https://github.com/chrismonster13), who did all the testing on real hardware.
 
 ## License
 
