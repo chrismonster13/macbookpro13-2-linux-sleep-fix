@@ -1,0 +1,81 @@
+#!/bin/bash
+# Check that every part of the MacBookPro13,2 sleep fix is still in place.
+# Prints one line per check. Exit status 1 if anything is wrong.
+# With --notify, also shows a desktop notification listing the problems
+# (and nothing when all is well) — the user service runs it this way at login.
+
+HOOKS=/usr/lib/systemd/system-sleep
+problems=()
+ok()  { [[ $notify ]] || echo "  ok    $1"; }
+bad() { problems+=("$1"); [[ $notify ]] || echo "  FAIL  $1"; }
+[[ $1 == --notify ]] && notify=1
+
+# --watch: check now, then again after every wake from sleep (logind's
+# PrepareForSleep(false) signal), notifying only about problems.
+if [[ $1 == --watch ]]; then
+  sleep 30   # let login-time services settle first
+  "$0" --notify
+  gdbus monitor --system --dest org.freedesktop.login1 --object-path /org/freedesktop/login1 |
+    while read -r line; do
+      [[ $line == *PrepareForSleep*false* ]] || continue
+      sleep 20   # the Thunderbolt hook restores controllers in the background
+      "$0" --notify
+    done
+  exit
+fi
+
+[[ $(cat /sys/class/dmi/id/product_name 2>/dev/null) == MacBookPro13,2 ]] || exit 0
+
+for hook in brcmfmac thunderbolt-usb kbd-backlight; do
+  if [[ -x $HOOKS/$hook ]]; then ok "sleep hook $hook"; else bad "sleep hook $hook is missing"; fi
+done
+
+if grep -qsE '^\s*MemorySleepMode\s*=\s*deep' /etc/systemd/sleep.conf.d/50-macbookpro13-2-deep.conf; then
+  ok "deep sleep setting"
+else
+  bad "deep sleep setting is missing"
+fi
+# Another file sorting after ours (or sleep.conf itself) could force s2idle again.
+if grep -qsE '^\s*MemorySleepMode\s*=\s*s2idle' /etc/systemd/sleep.conf /etc/systemd/sleep.conf.d/*.conf \
+   /usr/lib/systemd/sleep.conf.d/*.conf /run/systemd/sleep.conf.d/*.conf; then
+  bad "a sleep.conf file forces s2idle"
+else
+  ok "nothing forces s2idle"
+fi
+if grep -qw deep /sys/power/mem_sleep 2>/dev/null; then
+  ok "kernel supports deep sleep"
+else
+  bad "kernel no longer offers deep sleep"
+fi
+
+if [[ -e /proc/acpi/call ]]; then ok "acpi_call module loaded"; else bad "acpi_call module not loaded (kernel update broke the DKMS build?)"; fi
+
+if [[ -f /etc/udev/rules.d/90-macbookpro13-2-thunderbolt-usb3.rules ]]; then
+  ok "USB 3 udev rule"
+else
+  bad "USB 3 udev rule is missing"
+fi
+count=$(grep -lsx 0x15d4 /sys/bus/pci/devices/*/device | wc -l)
+if (( count == 2 )); then
+  ok "both Thunderbolt controllers present"
+else
+  bad "only $count of 2 Thunderbolt controllers present (USB-C ports on one side dead; reboot fixes it)"
+fi
+for d in /sys/bus/pci/devices/*; do
+  [[ $(cat "$d/vendor" 2>/dev/null) == 0x8086 && $(cat "$d/device" 2>/dev/null) == 0x15d4 ]] || continue
+  if [[ $(cat "$d/power/control") == on ]]; then
+    ok "Thunderbolt USB controller ${d##*/} kept awake"
+  else
+    bad "Thunderbolt USB controller ${d##*/} can idle (USB 3 will fall back to USB 2)"
+  fi
+done
+
+if (( ${#problems[@]} )); then
+  if [[ $notify ]]; then
+    notify-send -u critical -a "MacBook sleep fix" "MacBook sleep fix needs attention" \
+      "$(printf '• %s\n' "${problems[@]}")
+Reinstall: sudo pacman -U the package, or run install.sh"
+  fi
+  exit 1
+fi
+[[ $notify ]] || echo "All good."

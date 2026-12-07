@@ -1,0 +1,12 @@
+[Unit]
+Description=Check the MacBookPro13,2 sleep fix at login and after every wake
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+ExecStart=/usr/bin/macbookpro13-2-sleep-fix-check --watch
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=graphical-session.target

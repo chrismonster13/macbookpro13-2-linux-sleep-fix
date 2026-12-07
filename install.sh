@@ -46,6 +46,11 @@ udevadm control --reload
 udevadm trigger --action=bind --subsystem-match=pci --attr-match=vendor=0x8086 --attr-match=device=0x15d4
 echo "installed /etc/udev/rules.d/90-macbookpro13-2-thunderbolt-usb3.rules (USB 3 on the USB-C ports)"
 
+install -Dm755 macbookpro13-2-sleep-fix-check /usr/bin/macbookpro13-2-sleep-fix-check
+install -Dm644 macbookpro13-2-sleep-fix-check.service /usr/lib/systemd/user/macbookpro13-2-sleep-fix-check.service
+systemctl --global enable macbookpro13-2-sleep-fix-check.service >/dev/null 2>&1
+echo "installed the health check (runs at login and after every wake; by hand: macbookpro13-2-sleep-fix-check)"
+
 # Warn about anything that still forces s2idle.
 # (systemd only reads *.conf in the drop-in folder)
 if grep -qsE '^\s*MemorySleepMode\s*=\s*s2idle' /etc/systemd/sleep.conf /etc/systemd/sleep.conf.d/*.conf \

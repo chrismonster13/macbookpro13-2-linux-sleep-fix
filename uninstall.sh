@@ -3,7 +3,10 @@
 set -euo pipefail
 [[ $EUID -eq 0 ]] || { echo "error: run as root (sudo ./uninstall.sh)" >&2; exit 1; }
 
-rm -fv /usr/lib/systemd/system-sleep/brcmfmac \
+systemctl --global disable macbookpro13-2-sleep-fix-check.service >/dev/null 2>&1
+rm -fv /usr/bin/macbookpro13-2-sleep-fix-check \
+       /usr/lib/systemd/user/macbookpro13-2-sleep-fix-check.service \
+       /usr/lib/systemd/system-sleep/brcmfmac \
        /usr/lib/systemd/system-sleep/thunderbolt-usb \
        /usr/lib/systemd/system-sleep/kbd-backlight \
        /etc/systemd/sleep.conf.d/50-macbookpro13-2-deep.conf \

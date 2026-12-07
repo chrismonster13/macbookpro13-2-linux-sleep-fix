@@ -1,0 +1,11 @@
+_apply() {
+  udevadm control --reload
+  udevadm trigger --action=bind --subsystem-match=pci --attr-match=vendor=0x8086 --attr-match=device=0x15d4
+  systemctl --global enable macbookpro13-2-sleep-fix-check.service >/dev/null 2>&1
+  echo "  Health check runs at each login and after every wake."
+  echo "  Run it by hand any time: macbookpro13-2-sleep-fix-check"
+}
+post_install() { _apply; }
+post_upgrade() { _apply; }
+pre_remove()   { systemctl --global disable macbookpro13-2-sleep-fix-check.service >/dev/null 2>&1; }
+post_remove()  { udevadm control --reload; }
