@@ -1,0 +1,31 @@
+# Changelog
+
+All notable changes to this project. Versions follow [semantic versioning](https://semver.org).
+
+## [1.2.0] - 2026-12-06
+
+### Fixed
+- **USB-C ports on one side could stay dead after a wake.** When the firmware cut power to a Thunderbolt controller during sleep, the `thunderbolt-usb` hook could take the dead controller for a live one and skip its cold start. With the bridge removed, Apple's `UPSB.AVND` ACPI read returned the host bridge's ID (`0x19048086`) instead of `0xffffffff`. The hook still reported "2 of 2 controllers back". It now checks the root port's PCIe link status (`DLActive+`) instead, and counts the controllers Linux can actually see after the rescan.
+
+### Added
+- **Arch package** (`PKGBUILD`, install with `makepkg -si`). pacman owns every file, so an update can't overwrite one silently, `pacman -Qkk macbookpro13-2-sleep-fix` verifies them, and `acpi_call` is a required dependency.
+- **Health check** `macbookpro13-2-sleep-fix-check`. A user service runs it at every login and about 20 s after every wake, and shows a desktop notification if anything is broken: a missing hook, s2idle forced again, `acpi_call` not loaded, a Thunderbolt controller missing, or the USB 3 controllers allowed to idle. Run it by hand to see every check.
+- `install.sh` / `uninstall.sh` install and remove the health check too.
+
+## [1.1.0] - 2026-12-06
+
+### Added
+- **USB 3 on the USB-C ports** (5 Gbps). Previously every device fell back to USB 2. Linux runtime-suspends the Alpine Ridge USB controllers (`8086:15d4`), and while suspended they never notice a device being plugged in. A udev rule keeps them awake. The measured battery cost is about 0.02 W, within measurement noise. The rule fires on `bind`, because the xHCI driver's probe re-enables runtime PM on this controller (`XHCI_DEFAULT_PM_RUNTIME_ALLOW`).
+- **Keyboard backlight off during sleep.** The SPI keyboard stays powered in S3 and its light stayed on all through sleep. The `kbd-backlight` hook switches it off before sleep and restores the previous brightness on wake.
+
+## [1.0.0] - 2026-12-06
+
+### Added
+- Deep (S3) sleep instead of s2idle, which sometimes never woke up.
+- `brcmfmac` sleep hook: reloads the BCM43602 Wi-Fi driver around sleep, because its firmware dies across S3.
+- `thunderbolt-usb` sleep hook: detaches the Thunderbolt 3 PCI tree before sleep, so resume no longer waits 5-35 s on a black screen. After wake it brings the tree back, cold-starting the controllers through ACPI GPIOs if they lost power.
+- `install.sh` / `uninstall.sh`. The installer only runs on a `MacBookPro13,2`.
+
+[1.2.0]: https://github.com/chrismonster13/macbookpro13-2-linux-sleep-fix/compare/v1.1.0...v1.2.0
+[1.1.0]: https://github.com/chrismonster13/macbookpro13-2-linux-sleep-fix/compare/v1.0.0...v1.1.0
+[1.0.0]: https://github.com/chrismonster13/macbookpro13-2-linux-sleep-fix/releases/tag/v1.0.0

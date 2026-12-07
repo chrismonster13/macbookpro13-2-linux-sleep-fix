@@ -82,6 +82,10 @@ Uninstall: `sudo pacman -R macbookpro13-2-sleep-fix`, or `sudo ./uninstall.sh`.
 - **Still a long black screen:** run `echo 1 | sudo tee /sys/power/pm_print_times`, suspend, wake, then look for large `after ... usecs` values in `journalctl -k -b`.
 - **Touch Bar dead after wake:** this repo doesn't fix the Touch Bar. With the `apple-ib` / T1 drivers, mapping the driver's `.resume` to `.reset_resume` makes it survive both sleep modes.
 
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md).
+
 ## Credits
 
 Diagnosed and written by [Claude](https://claude.ai) (Anthropic), working hands-on with [@chrismonster13](https://github.com/chrismonster13), who did all the testing on real hardware.
