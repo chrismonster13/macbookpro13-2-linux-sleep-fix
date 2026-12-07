@@ -1,0 +1,90 @@
+#!/bin/bash
+
+# Detach the whole Thunderbolt 3 (Alpine Ridge) PCI tree before suspend and
+# cold-start it after. On the MacBookPro13,2 the controllers lose power across
+# sleep, and if their bridges are still attached the kernel waits for them on
+# resume (~65 s after s2idle, 5-35 s after deep/S3), all on a black screen.
+# With nothing attached at suspend time there is nothing to wait for.
+#
+# Bringing them back needs a real cold start: Apple's PCED alone leaves the
+# link dead. Sequence (GPIOs from SSDT5, driven via acpi_call):
+#   PERST# low -> both power pins low 3 s -> power on -> 0.5 s -> PERST# release
+#   RP05 (00:1c.4): power 0x02060000/01, PERST# 0x02060004
+#   RP09 (00:1d.0): power 0x02060002/03, PERST# 0x02060005
+
+STATE=/run/thunderbolt-sleep-ports
+
+# /proc/acpi/call is one shared write-then-read buffer: serialize callers.
+acpi() { ( flock 9; echo "$1" >/proc/acpi/call; tr -d '\0' </proc/acpi/call ) 9>/run/thunderbolt-acpi.lock; }
+gpio_low() { acpi "\\_SB.SGOV $1 0" >/dev/null; acpi "\\_SB.SGDO $1" >/dev/null; }
+gpio_release() { acpi "\\_SB.SGDI $1" >/dev/null; }
+
+if [[ $1 == "pre" ]]; then
+  list=()
+  for device in /sys/bus/pci/devices/*; do
+    [[ $(cat "$device/vendor" 2>/dev/null) == "0x8086" ]] || continue
+    case $(cat "$device/device" 2>/dev/null) in
+      # DSL6540 upstream bridge: remember its root port + ACPI path, remove it
+      # (this removes everything below it too)
+      0x1578)
+        port=$(readlink -f "$device/..")
+        list+=("$(basename "$port") $(cat "$port/firmware_node/path" 2>/dev/null)")
+        echo 1 >"$device/remove" ;;
+      # leftovers if the bridge was already gone: NHI (15d2), USB 3.1 (15d4)
+      0x15d2|0x15d4)
+        [[ -e $device/remove ]] && echo 1 >"$device/remove" ;;
+    esac
+  done
+  # Keep the previous record if the tree was already detached
+  if (( ${#list[@]} )); then printf '%s\n' "${list[@]}" >"$STATE"; fi
+elif [[ $1 == "post" ]]; then
+  # Bring Thunderbolt back in the background so it can't hold up the wake.
+  systemd-run --no-block --quiet "$0" rescan
+elif [[ $1 == "rescan" ]]; then
+  [[ -s $STATE && -w /proc/acpi/call ]] || { echo 1 >/sys/bus/pci/rescan; exit 0; }
+  exec 2>/run/thunderbolt-sleep-rescan.log; set -x   # trace of the last run
+  mapfile -t entries <"$STATE"
+  start=$SECONDS
+  # Each controller is brought up on its own, in parallel, with retries.
+  coldstart() {
+    local port=$1 path=$2 pins attempt
+    case $path in
+      *RP05) pins=(0x02060000 0x02060001 0x02060004) ;;
+      *RP09) pins=(0x02060002 0x02060003 0x02060005) ;;
+      *) return 1 ;;
+    esac
+    # Root port must be in D0 or reads below it always fail
+    echo on >"/sys/bus/pci/devices/$port/power/control" 2>/dev/null
+    # Never cycle a live controller: it resets the PCI tree under the kernel.
+    [[ $(acpi "$path.UPSB.AVND") != 0xffffffff ]] && return 0
+    for attempt in 1 2 3; do
+      gpio_low "${pins[2]}"; gpio_low "${pins[1]}"; gpio_low "${pins[0]}"
+      sleep 3
+      # Every working run read the port + bridge config while held low; keep it.
+      echo "$path off: $(lspci -vv -s ${port#0000:} | grep -oE 'DLActive.') L23D=$(acpi "$path.L23D") AVND=$(acpi "$path.UPSB.AVND")" >&2
+      gpio_release "${pins[0]}"; gpio_release "${pins[1]}"
+      sleep 0.5
+      gpio_release "${pins[2]}"
+      for _ in $(seq 15); do
+        echo "$path try$attempt: $(lspci -vv -s ${port#0000:} | grep -oE "DLActive.|PresDet.|Train." | tr "\n" " ") L23D=$(acpi "$path.L23D") LDIS=$(acpi "$path.LDIS") in=$(acpi "\\_SB.GGIV ${pins[0]}")$(acpi "\\_SB.GGIV ${pins[2]}")" >&2
+        sleep 0.2
+        [[ $(acpi "$path.UPSB.AVND") != 0xffffffff ]] && return 0
+      done
+    done
+    return 1
+  }
+  pids=()
+  for entry in "${entries[@]}"; do
+    read -r port path <<<"$entry"; path=${path%.UPSB}
+    coldstart "$port" "$path" & pids+=($!)
+  done
+  found=0
+  for pid in "${pids[@]}"; do wait "$pid" && ((found++)); done
+  echo 1 >/sys/bus/pci/rescan
+  echo "thunderbolt: $found of ${#entries[@]} controllers back after $((SECONDS - start))s" | tee -a /dev/stderr
+  sleep 5
+  for entry in "${entries[@]}"; do
+    read -r port path <<<"$entry"
+    echo auto >"/sys/bus/pci/devices/$port/power/control" 2>/dev/null
+  done
+fi

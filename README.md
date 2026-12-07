@@ -1,0 +1,61 @@
+# MacBookPro13,2 Linux sleep fix
+
+Makes suspend/resume work properly on the **13-inch MacBook Pro (2016, four Thunderbolt 3 ports, Touch Bar)**, model identifier `MacBookPro13,2`, under Linux.
+
+| | Before | After |
+|---|---|---|
+| Waking from sleep | Sometimes never wakes (s2idle); forced reboot | Wakes every time (deep / S3) |
+| Black screen on wake | 5–35 s (up to 65 s with s2idle) | ~2 s |
+| Wi-Fi after wake | Dead until reboot (with deep sleep) | Reconnects by itself |
+| USB-C / Thunderbolt after wake | Works, but causes the long wait | Works, no wait |
+
+Tested on Arch Linux ([Omarchy](https://omarchy.org)), kernel 7.2, systemd 262.
+
+## What's wrong, and what this does
+
+1. **s2idle sleep is unreliable.** The machine sometimes never comes back from it. This fix tells systemd to use deep (S3) sleep instead (`sleep.conf.d/50-macbookpro13-2-deep.conf`).
+
+2. **The Broadcom BCM43602 Wi-Fi firmware dies across S3.** After resume every firmware command times out. The `brcmfmac` sleep hook unloads the driver before sleep and reloads it, in the background, after wake.
+
+3. **The Thunderbolt 3 (Alpine Ridge) controllers stall resume.** While their PCI bridges (`8086:1578`) are attached, the kernel spends 5–35 s per bridge in `pci_pm_resume_noirq` ("Unable to change power state D3hot->D0, device inaccessible"), all on a black screen. The `thunderbolt-usb` hook removes the whole Thunderbolt PCI tree before sleep, so resume has nothing to wait for, then brings it back in the background after wake:
+   - If the controllers kept their power (the usual case), a PCI rescan is enough.
+   - If they lost it, the hook cold-starts each one through ACPI GPIOs (via `acpi_call`). Apple's own `PCED` power-on method alone leaves the link dead. The sequence: PERST# low, both power pins low for 3 s, power on, 0.5 s, release PERST#.
+
+     | Root port | ACPI | Power GPIOs | PERST# GPIO |
+     |---|---|---|---|
+     | `00:1c.4` | `\_SB.PCI0.RP05` | `0x02060000`, `0x02060001` | `0x02060004` |
+     | `00:1d.0` | `\_SB.PCI0.RP09` | `0x02060002`, `0x02060003` | `0x02060005` |
+
+   It never power-cycles a controller that is still alive: doing that resets the PCI tree under the running kernel.
+
+## Install
+
+Requirements: systemd, and the [`acpi_call`](https://github.com/nix-community/acpi_call) kernel module.
+
+```sh
+# Arch:          sudo pacman -S acpi_call-dkms
+# Debian/Ubuntu: sudo apt install acpi-call-dkms
+git clone https://github.com/<you>/macbookpro13-2-linux-sleep-fix
+cd macbookpro13-2-linux-sleep-fix
+sudo ./install.sh
+```
+
+The installer refuses to run on any model other than `MacBookPro13,2`, because the GPIO numbers are specific to this board. Other Alpine Ridge MacBooks (13,3 / 14,2 / 14,3) may well need the same treatment with different pins. Check your SSDTs before trying `--force`.
+
+Check that it worked: `cat /sys/power/mem_sleep` should show `[deep]`. After a wake, `journalctl -b | grep "controllers back"` should say `2 of 2`.
+
+Uninstall: `sudo ./uninstall.sh`.
+
+## Troubleshooting
+
+- **USB-C dead after a wake:** look at `/run/thunderbolt-sleep-rescan.log` (a trace of the last cold start) and open an issue with it. Running `sudo /usr/lib/systemd/system-sleep/thunderbolt-usb rescan` retries the cold start. A reboot always recovers.
+- **Still a long black screen:** run `echo 1 | sudo tee /sys/power/pm_print_times`, suspend, wake, then look for large `after ... usecs` values in `journalctl -k -b`.
+- **Touch Bar dead after wake:** this repo doesn't fix the Touch Bar. With the `apple-ib` / T1 drivers, mapping the driver's `.resume` to `.reset_resume` makes it survive both sleep modes.
+
+## Credits
+
+Diagnosed and written by [Claude](https://claude.ai) (Anthropic), working hands-on with chrismonster16, who did all the testing on real hardware.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

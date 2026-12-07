@@ -1,0 +1,14 @@
+#!/bin/bash
+
+# Reload the Broadcom BCM43602 Wi-Fi driver around sleep.
+# On the MacBookPro13,2 the chip's firmware does not survive deep (S3) sleep:
+# after resume every firmware command times out and Wi-Fi stays dead until
+# reboot. Unloading before sleep and loading fresh after avoids that.
+
+if [[ $1 == "pre" ]]; then
+  modprobe -r brcmfmac_wcc 2>/dev/null
+  modprobe -r brcmfmac
+elif [[ $1 == "post" ]]; then
+  # Load in the background so firmware upload can't hold up the wake.
+  systemd-run --no-block --quiet modprobe brcmfmac
+fi
