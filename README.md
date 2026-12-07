@@ -1,5 +1,9 @@
 # MacBookPro13,2 Linux sleep fix
 
+This was quite the project that took quite a few days to narrow down and pinpoint exactly where there issue stems from.
+This fix is for folks that are experiencing long wait times for waking from sleep, sometimes mistaken as a system freeze and forcing a reboot, which is not the case most of the time. 
+This fix also fixes the USB-C ports not working properly. I have yet to be able to unlock them for full Thunderbolt speed support, but for now they at least work in general.
+
 Makes suspend/resume work properly on the **13-inch MacBook Pro (2016, four Thunderbolt 3 ports, Touch Bar)**, model identifier `MacBookPro13,2`, under Linux.
 
 | | Before | After |
