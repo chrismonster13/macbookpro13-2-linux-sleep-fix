@@ -42,7 +42,8 @@ install -Dm644 sleep.conf.d/50-macbookpro13-2-deep.conf "$CONF/50-macbookpro13-2
 echo "installed $CONF/50-macbookpro13-2-deep.conf"
 
 # Warn about anything that still forces s2idle.
-if grep -rqsE '^\s*MemorySleepMode\s*=\s*s2idle' /etc/systemd/sleep.conf /etc/systemd/sleep.conf.d \
+# (systemd only reads *.conf in the drop-in folder)
+if grep -qsE '^\s*MemorySleepMode\s*=\s*s2idle' /etc/systemd/sleep.conf /etc/systemd/sleep.conf.d/*.conf \
    || grep -q 'mem_sleep_default=s2idle' /proc/cmdline; then
   echo "warning: something still forces s2idle (a sleep.conf file or mem_sleep_default=s2idle"
   echo "         on the kernel command line). Remove it or deep sleep won't be used."
