@@ -46,6 +46,8 @@ Tested on Arch Linux ([Omarchy](https://omarchy.org)), kernels 7.2 and 7.3, syst
    | Before sleep | `\_SB.PCI0.XHC1.RHUB.ASOC.SOCW 0` | EC mailbox command 1: Mac going to sleep |
    | After wake | `\_SB.PCI0.XHC1.RHUB.ASOC.SOCW 1` | EC mailbox commands 6, then 2: Mac awake |
 
+   t1bridge's display driver also "parks" the panel before sleep (HID feature report 3 = `03 01 f4 01` on T1 interface 6) and never un-parks it, so the Touch Bar would come back dim. After wake the hook sends what macOS sends, `03 02 f4 01`, and reads the report back to check that it took.
+
    Before sleep it also stops `fprintd` and `t1-touchid-auth`, so a fingerprint scan the lock screen started as the lid closed doesn't stay open across the sleep. The hook does nothing unless t1bridge's `t1_cfgsel` module is loaded, so `appleibridge` users never get the calls twice. It logs to `/run/t1-sleep.log`, where both calls should end in `-> 0x0`.
 
 ## Install

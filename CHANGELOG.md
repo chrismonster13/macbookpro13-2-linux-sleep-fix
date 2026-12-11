@@ -2,6 +2,14 @@
 
 All notable changes to this project. Versions follow [semantic versioning](https://semver.org).
 
+## [1.3.1] - 2026-12-11
+
+### Fixed
+- **The Touch Bar came back dim after every wake with t1bridge.** Before sleep, t1bridge's `appletbdrm` driver "parks" the panel (HID feature report 3 = `03 01 f4 01` on T1 interface 6), and nothing un-parks it on wake. The `t1-sleep` hook now sends the report macOS sends on wake (`03 02 f4 01`), as soon as the interface is back, and checks that it took. It runs as its own short systemd unit, so the wake doesn't wait for it. Found by [@padkiller-syno](https://github.com/padkiller-syno) on a MacBookPro13,3 ([t1bridge#68](https://github.com/standardagents/t1bridge/issues/68)).
+
+### Changed
+- Now depends on `python` (for the HID feature-report ioctls).
+
 ## [1.3.0] - 2026-12-11
 
 ### Added
@@ -42,6 +50,7 @@ All notable changes to this project. Versions follow [semantic versioning](https
 - `thunderbolt-usb` sleep hook: detaches the Thunderbolt 3 PCI tree before sleep, so resume no longer waits 5-35 s on a black screen. After wake it brings the tree back, cold-starting the controllers through ACPI GPIOs if they lost power.
 - `install.sh` / `uninstall.sh`. The installer only runs on a `MacBookPro13,2`.
 
+[1.3.1]: https://github.com/chrismonster13/macbookpro13-2-linux-sleep-fix/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/chrismonster13/macbookpro13-2-linux-sleep-fix/compare/v1.2.1...v1.3.0
 [1.2.1]: https://github.com/chrismonster13/macbookpro13-2-linux-sleep-fix/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/chrismonster13/macbookpro13-2-linux-sleep-fix/compare/v1.1.0...v1.2.0
