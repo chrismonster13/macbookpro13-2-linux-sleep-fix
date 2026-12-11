@@ -29,7 +29,7 @@ if ! grep -rqs '^acpi_call' /etc/modules-load.d /usr/lib/modules-load.d; then
   echo "added /etc/modules-load.d/acpi_call.conf (loads acpi_call at boot)"
 fi
 
-for f in brcmfmac thunderbolt-usb kbd-backlight; do
+for f in brcmfmac thunderbolt-usb kbd-backlight t1-sleep; do
   if [[ -e $HOOKS/$f ]] && ! cmp -s "system-sleep/$f" "$HOOKS/$f"; then
     cp "$HOOKS/$f" "$HOOKS/.$f.bak-$(date +%Y%m%d%H%M%S)"
     echo "backed up existing $HOOKS/$f"

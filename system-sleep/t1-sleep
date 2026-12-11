@@ -1,0 +1,51 @@
+#!/bin/bash
+
+# Tell the T1 chip (Touch Bar, Touch ID) that the Mac is going to sleep and
+# waking up, as macOS does. Only needed with t1bridge
+# (https://github.com/standardagents/t1bridge): the older appleibridge driver
+# sends the same calls itself, so this hook does nothing unless t1bridge's
+# t1_cfgsel module is loaded.
+#
+# Without it the kernel resets, on wake, a T1 that never heard the host leave:
+# the Touch Bar stays dark and the Secure Enclave rejects Touch ID until a full
+# shutdown. Restarting t1bridge's services or re-enumerating the T1 does not
+# recover it.
+#
+# \_SB.PCI0.XHC1.RHUB.ASOC.SOCW (SSDT "Xhci") wraps the EC mailbox (DSDT MBOX):
+#   SOCW(0) = mailbox command 1, host sleeping
+#   SOCW(1) = mailbox commands 6 then 2, host awake
+# Both return 0 on success. Log: /run/t1-sleep.log
+
+LOG=/run/t1-sleep.log
+CALL=/proc/acpi/call
+SOCW='\_SB.PCI0.XHC1.RHUB.ASOC.SOCW'
+
+[[ -d /sys/module/t1_cfgsel ]] || exit 0
+
+log() { echo "$(date '+%F %T.%3N') $*" >>"$LOG"; }
+
+socw() {
+  [[ -w $CALL ]] || modprobe acpi_call 2>/dev/null
+  [[ -w $CALL ]] || { log "acpi_call unavailable"; return 1; }
+  echo "$SOCW $1" >"$CALL"
+  log "SOCW($1) -> $(tr -d '\0' <"$CALL")"
+}
+
+# 05ac:8600 = T1 running bridgeOS (05ac:1281 = recovery mode: leave it alone)
+t1_running() { grep -qx 8600 /sys/bus/usb/devices/*/idProduct 2>/dev/null; }
+
+case "$1/$2" in
+  pre/suspend|pre/hybrid-sleep|pre/suspend-then-hibernate)
+    t1_running || { log "pre: T1 not running bridgeOS, skipping"; exit 0; }
+    # The lock screen starts a fingerprint scan as the lid closes. Abort it,
+    # so no Touch ID session is in flight across the sleep.
+    systemctl stop fprintd.service t1-touchid-auth.service 2>/dev/null
+    log "pre: Touch ID services stopped"
+    socw 0
+    ;;
+  post/suspend|post/hybrid-sleep|post/suspend-then-hibernate)
+    socw 1
+    log "post: T1 $(t1_running && echo running || echo MISSING)"
+    ;;
+esac
+exit 0

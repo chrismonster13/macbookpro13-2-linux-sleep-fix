@@ -9,6 +9,7 @@ rm -fv /usr/bin/macbookpro13-2-sleep-fix-check \
        /usr/lib/systemd/system-sleep/brcmfmac \
        /usr/lib/systemd/system-sleep/thunderbolt-usb \
        /usr/lib/systemd/system-sleep/kbd-backlight \
+       /usr/lib/systemd/system-sleep/t1-sleep \
        /etc/systemd/sleep.conf.d/50-macbookpro13-2-deep.conf \
        /etc/udev/rules.d/90-macbookpro13-2-thunderbolt-usb3.rules
 udevadm control --reload

@@ -1,8 +1,8 @@
 # Build and install from a clone of this repo:  makepkg -si
 pkgname=macbookpro13-2-sleep-fix
-pkgver=1.2.1
+pkgver=1.3.0
 pkgrel=1
-pkgdesc="MacBookPro13,2: reliable deep sleep, fast wake, Wi-Fi/Thunderbolt/USB 3 after wake, keyboard light off in sleep"
+pkgdesc="MacBookPro13,2: reliable deep sleep, fast wake, Wi-Fi/Thunderbolt/USB 3 after wake, keyboard light off in sleep, Touch Bar and Touch ID after wake with t1bridge"
 arch=('any')
 url="https://github.com/chrismonster13/macbookpro13-2-linux-sleep-fix"
 license=('MIT')
@@ -13,7 +13,7 @@ backup=('etc/systemd/sleep.conf.d/50-macbookpro13-2-deep.conf'
 
 package() {
   cd "$startdir"
-  for hook in brcmfmac thunderbolt-usb kbd-backlight; do
+  for hook in brcmfmac thunderbolt-usb kbd-backlight t1-sleep; do
     install -Dm755 "system-sleep/$hook" "$pkgdir/usr/lib/systemd/system-sleep/$hook"
   done
   install -Dm644 sleep.conf.d/50-macbookpro13-2-deep.conf "$pkgdir/etc/systemd/sleep.conf.d/50-macbookpro13-2-deep.conf"

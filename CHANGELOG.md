@@ -2,6 +2,12 @@
 
 All notable changes to this project. Versions follow [semantic versioning](https://semver.org).
 
+## [1.3.0] - 2026-12-11
+
+### Added
+- **Touch Bar and Touch ID now survive sleep with [t1bridge](https://github.com/standardagents/t1bridge).** t1bridge never tells the T1 that the Mac is going to sleep, so on every wake the Touch Bar stayed dark and Touch ID failed until a full shutdown. The new `t1-sleep` hook makes the ACPI calls macOS makes (`ASOC.SOCW 0` before sleep, `ASOC.SOCW 1` after wake) and stops any fingerprint scan in progress before sleep. It does nothing unless t1bridge is in use. Tested on 4 sleeps (lid and menu, 5 s to 17 min) on kernel 7.3.6, t1bridge 0.1.12.
+- The health check also checks for the `t1-sleep` hook.
+
 ## [1.2.1] - 2026-12-06
 
 ### Fixed
@@ -36,6 +42,8 @@ All notable changes to this project. Versions follow [semantic versioning](https
 - `thunderbolt-usb` sleep hook: detaches the Thunderbolt 3 PCI tree before sleep, so resume no longer waits 5-35 s on a black screen. After wake it brings the tree back, cold-starting the controllers through ACPI GPIOs if they lost power.
 - `install.sh` / `uninstall.sh`. The installer only runs on a `MacBookPro13,2`.
 
+[1.3.0]: https://github.com/chrismonster13/macbookpro13-2-linux-sleep-fix/compare/v1.2.1...v1.3.0
+[1.2.1]: https://github.com/chrismonster13/macbookpro13-2-linux-sleep-fix/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/chrismonster13/macbookpro13-2-linux-sleep-fix/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/chrismonster13/macbookpro13-2-linux-sleep-fix/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/chrismonster13/macbookpro13-2-linux-sleep-fix/releases/tag/v1.0.0

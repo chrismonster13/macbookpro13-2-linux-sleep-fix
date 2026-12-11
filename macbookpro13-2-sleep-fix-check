@@ -26,7 +26,7 @@ fi
 
 [[ $(cat /sys/class/dmi/id/product_name 2>/dev/null) == MacBookPro13,2 ]] || exit 0
 
-for hook in brcmfmac thunderbolt-usb kbd-backlight; do
+for hook in brcmfmac thunderbolt-usb kbd-backlight t1-sleep; do
   if [[ -x $HOOKS/$hook ]]; then ok "sleep hook $hook"; else bad "sleep hook $hook is missing"; fi
 done
 
